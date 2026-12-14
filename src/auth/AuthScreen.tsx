@@ -1,8 +1,8 @@
 import { useState, type SubmitEvent } from "react";
 import { useAction, useMutation } from "convex/react";
-import { ConvexError } from "convex/values";
 import { api } from "../../convex/_generated/api";
 import { MAX_USERNAME_LENGTH } from "../../convex/lib/accountRules";
+import { errorMessage } from "../errorMessage";
 import { useSession } from "./session";
 
 type Mode = "signIn" | "signUp";
@@ -26,11 +26,7 @@ export function AuthScreen() {
       const { token } = await submit({ username, pin });
       setToken(token);
     } catch (e) {
-      setError(
-        e instanceof ConvexError
-          ? String(e.data)
-          : "Algo salió mal. Inténtalo de nuevo.",
-      );
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }

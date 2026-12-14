@@ -17,4 +17,23 @@ export default defineSchema({
     token: v.string(),
     accountId: v.id("accounts"),
   }).index("by_token", ["token"]),
+
+  games: defineTable({
+    joinCode: v.string(),
+    status: v.union(
+      v.literal("lobby"),
+      v.literal("in_progress"),
+      v.literal("finished"),
+    ),
+    // The Host is the Player in this Game with this Account.
+    hostAccountId: v.id("accounts"),
+  }).index("by_join_code", ["joinCode"]),
+
+  // One Account's participation in one Game; join order is _creationTime.
+  players: defineTable({
+    gameId: v.id("games"),
+    accountId: v.id("accounts"),
+  })
+    .index("by_game", ["gameId"])
+    .index("by_game_and_account", ["gameId", "accountId"]),
 });
