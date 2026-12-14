@@ -9,8 +9,11 @@
  */
 
 import type * as accounts from "../accounts.js";
+import type * as games from "../games.js";
+import type * as lib_accountRules from "../lib/accountRules.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_crypto from "../lib/crypto.js";
+import type * as lib_joinCode from "../lib/joinCode.js";
 
 import type {
   ApiFromModules,
@@ -20,8 +23,11 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   accounts: typeof accounts;
+  games: typeof games;
+  "lib/accountRules": typeof lib_accountRules;
   "lib/auth": typeof lib_auth;
   "lib/crypto": typeof lib_crypto;
+  "lib/joinCode": typeof lib_joinCode;
 }>;
 
 /**
