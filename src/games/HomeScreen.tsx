@@ -2,7 +2,8 @@ import { useState, type SubmitEvent } from "react";
 import { useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { JOIN_CODE_LENGTH } from "../../convex/lib/joinCode";
-import { errorMessage } from "../errorMessage";
+import { ErrorAlert } from "../ErrorAlert";
+import { useAsyncAction } from "../useAsyncAction";
 
 type Props = Readonly<{
   token: string;
@@ -22,21 +23,14 @@ export function HomeScreen({
   const createGame = useMutation(api.games.createGame);
   const joinGame = useMutation(api.games.joinGame);
   const [joinCode, setJoinCode] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { error, busy, run } = useAsyncAction();
 
   /** Runs a mutation that yields a Game, then opens that Game. */
   async function openGameFrom(action: () => Promise<{ gameId: string }>) {
-    setError(null);
-    setBusy(true);
-    try {
+    await run(async () => {
       const { gameId } = await action();
       onOpenGame(gameId);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   async function onJoin(event: SubmitEvent<HTMLFormElement>) {
@@ -86,11 +80,7 @@ export function HomeScreen({
           Unirse
         </button>
       </form>
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      <ErrorAlert message={error} />
       <footer className="account">
         <span>
           Sesión iniciada como <strong>{username}</strong>

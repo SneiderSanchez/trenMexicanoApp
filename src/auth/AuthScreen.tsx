@@ -2,7 +2,8 @@ import { useState, type SubmitEvent } from "react";
 import { useAction, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { MAX_USERNAME_LENGTH } from "../../convex/lib/accountRules";
-import { errorMessage } from "../errorMessage";
+import { ErrorAlert } from "../ErrorAlert";
+import { useAsyncAction } from "../useAsyncAction";
 import { useSession } from "./session";
 
 type Mode = "signIn" | "signUp";
@@ -14,27 +15,20 @@ export function AuthScreen() {
   const [mode, setMode] = useState<Mode>("signIn");
   const [username, setUsername] = useState("");
   const [pin, setPin] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const { error, busy, run, clearError } = useAsyncAction();
 
   async function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
+    await run(async () => {
       const submit = mode === "signIn" ? signIn : signUp;
       const { token } = await submit({ username, pin });
       setToken(token);
-    } catch (e) {
-      setError(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   function switchMode(next: Mode) {
     setMode(next);
-    setError(null);
+    clearError();
   }
 
   return (
@@ -86,11 +80,7 @@ export function AuthScreen() {
             required
           />
         </label>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
+        <ErrorAlert message={error} />
         <button className="primary" type="submit" disabled={busy}>
           {mode === "signIn" ? "Entrar" : "Crear cuenta"}
         </button>

@@ -188,6 +188,19 @@ describe("Leaving the lobby", () => {
     expect(await t.query(api.games.getGame, { token: tio, gameId })).toBeNull();
   });
 
+  test("by an Account that isn't a Player in it is rejected", async () => {
+    const t = setup();
+    const { host, gameId } = await gameWithPlayers(t, "Tio");
+    const stranger = await signUp(t, "Vecino");
+
+    await expect(
+      t.mutation(api.games.leaveGame, { token: stranger, gameId }),
+    ).rejects.toThrow(/No estás en esta partida/);
+    expect(
+      usernames(await t.query(api.games.getGame, { token: host, gameId })),
+    ).toEqual(["Abuela", "Tio"]);
+  });
+
   test("by the Host cancels the Game for everyone and frees its Join Code", async () => {
     const t = setup();
     const { host, gameId, joinCode, others } = await gameWithPlayers(t, "Tio");

@@ -9,12 +9,12 @@ export const createGame = mutation({
   handler: async (ctx, { token }) => {
     const account = await requireAccount(ctx, token);
     const joinCode = await unusedJoinCode(ctx);
-    const gameId = await ctx.db.insert("games", {
-      joinCode,
-      status: "lobby",
-      hostAccountId: account._id,
+    const gameId = await ctx.db.insert("games", { joinCode, status: "lobby" });
+    const hostPlayerId = await ctx.db.insert("players", {
+      gameId,
+      accountId: account._id,
     });
-    await ctx.db.insert("players", { gameId, accountId: account._id });
+    await ctx.db.patch(gameId, { hostPlayerId });
     return { gameId, joinCode };
   },
 });
@@ -40,17 +40,17 @@ export const leaveGame = mutation({
   args: { token: v.string(), gameId: v.id("games") },
   handler: async (ctx, { token, gameId }) => {
     const account = await requireAccount(ctx, token);
-    const player = await findPlayer(ctx, gameId, account._id);
-    if (!player) throw new ConvexError("No estás en esta partida");
+    const leaver = await findPlayer(ctx, gameId, account._id);
+    if (!leaver) throw new ConvexError("No estás en esta partida");
     const game = await ctx.db.get(gameId);
-    if (game && isHost(game, account._id)) {
+    if (game && isHost(game, leaver._id)) {
       // There is no Host handoff yet, so a lobby without its Host is over.
-      for (const each of await playersOf(ctx, gameId)) {
-        await ctx.db.delete(each._id);
+      for (const player of await playersOf(ctx, gameId)) {
+        await ctx.db.delete(player._id);
       }
       await ctx.db.delete(gameId);
     } else {
-      await ctx.db.delete(player._id);
+      await ctx.db.delete(leaver._id);
     }
   },
 });
@@ -64,14 +64,15 @@ export const removePlayer = mutation({
   handler: async (ctx, { token, gameId, playerId }) => {
     const account = await requireAccount(ctx, token);
     const game = await ctx.db.get(gameId);
-    if (!game || !isHost(game, account._id)) {
+    const remover = await findPlayer(ctx, gameId, account._id);
+    if (!game || !remover || !isHost(game, remover._id)) {
       throw new ConvexError("Solo el anfitrión puede quitar jugadores");
     }
     const player = await ctx.db.get(playerId);
     if (!player || player.gameId !== gameId) {
       throw new ConvexError("Ese jugador no está en esta partida");
     }
-    if (isHost(game, player.accountId)) {
+    if (isHost(game, playerId)) {
       throw new ConvexError(
         "El anfitrión no puede quitarse a sí mismo; sal de la partida",
       );
@@ -88,7 +89,8 @@ export const getGame = query({
     const gameId = ctx.db.normalizeId("games", rawGameId);
     const game = gameId && (await ctx.db.get(gameId));
     if (!account || !gameId || !game) return null;
-    if (!(await findPlayer(ctx, gameId, account._id))) return null;
+    const me = await findPlayer(ctx, gameId, account._id);
+    if (!me) return null;
 
     const playerRows = await playersOf(ctx, gameId);
     const players = await Promise.all(
@@ -96,9 +98,10 @@ export const getGame = query({
         const playerAccount = await ctx.db.get(player.accountId);
         return {
           playerId: player._id,
-          username: playerAccount?.username ?? "",
-          isHost: isHost(game, player.accountId),
-          isMe: player.accountId === account._id,
+          // Accounts can't be deleted yet; never show a blank name if one is.
+          username: playerAccount?.username ?? "(cuenta eliminada)",
+          isHost: isHost(game, player._id),
+          isMe: player._id === me._id,
         };
       }),
     );
@@ -107,13 +110,13 @@ export const getGame = query({
       status: game.status,
       joinCode: game.joinCode,
       players,
-      amHost: isHost(game, account._id),
+      amHost: isHost(game, me._id),
     };
   },
 });
 
-function isHost(game: Doc<"games">, accountId: Id<"accounts">): boolean {
-  return game.hostAccountId === accountId;
+function isHost(game: Doc<"games">, playerId: Id<"players">): boolean {
+  return game.hostPlayerId === playerId;
 }
 
 const MAX_JOIN_CODE_ATTEMPTS = 20;

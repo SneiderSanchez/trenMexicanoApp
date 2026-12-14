@@ -3,7 +3,8 @@ import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
-import { errorMessage } from "../errorMessage";
+import { ErrorAlert } from "../ErrorAlert";
+import { useAsyncAction } from "../useAsyncAction";
 
 type Game = NonNullable<FunctionReturnType<typeof api.games.getGame>>;
 
@@ -16,30 +17,24 @@ type Props = Readonly<{
 export function LobbyScreen({ token, game, onLeft }: Props) {
   const leaveGame = useMutation(api.games.leaveGame);
   const removePlayer = useMutation(api.games.removePlayer);
-  const [error, setError] = useState<string | null>(null);
+  const { error, busy, run } = useAsyncAction();
+  // Every lobby call names who is asking and which Game.
+  const caller = { token, gameId: game.gameId };
 
   async function onLeave() {
     const question = game.amHost
       ? "Si sales, la partida se cancela para todos. ¿Salir?"
       : "¿Salir de la partida?";
-    if (!window.confirm(question)) return;
-    setError(null);
-    try {
-      await leaveGame({ token, gameId: game.gameId });
+    if (!globalThis.confirm(question)) return;
+    await run(async () => {
+      await leaveGame(caller);
       onLeft();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
+    });
   }
 
   async function onRemove(playerId: Id<"players">, username: string) {
-    if (!window.confirm(`¿Quitar a ${username} de la partida?`)) return;
-    setError(null);
-    try {
-      await removePlayer({ token, gameId: game.gameId, playerId });
-    } catch (e) {
-      setError(errorMessage(e));
-    }
+    if (!globalThis.confirm(`¿Quitar a ${username} de la partida?`)) return;
+    await run(() => removePlayer({ ...caller, playerId }));
   }
 
   return (
@@ -64,6 +59,7 @@ export function LobbyScreen({ token, game, onLeft }: Props) {
               {game.amHost && !player.isHost && (
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => onRemove(player.playerId, player.username)}
                 >
                   Quitar
@@ -74,12 +70,8 @@ export function LobbyScreen({ token, game, onLeft }: Props) {
         </ul>
       </section>
 
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <button type="button" onClick={onLeave}>
+      <ErrorAlert message={error} />
+      <button type="button" disabled={busy} onClick={onLeave}>
         {game.amHost ? "Cancelar partida" : "Salir de la partida"}
       </button>
     </main>

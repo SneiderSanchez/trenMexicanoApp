@@ -5,13 +5,13 @@ import { useCallback, useSyncExternalStore } from "react";
 const PREFIX = "#game=";
 
 function readGameId(): string | undefined {
-  const { hash } = window.location;
+  const { hash } = globalThis.location;
   return hash.startsWith(PREFIX) ? hash.slice(PREFIX.length) : undefined;
 }
 
 function subscribe(onChange: () => void) {
-  window.addEventListener("hashchange", onChange);
-  return () => window.removeEventListener("hashchange", onChange);
+  globalThis.addEventListener("hashchange", onChange);
+  return () => globalThis.removeEventListener("hashchange", onChange);
 }
 
 export function useCurrentGameId(): [
@@ -20,13 +20,16 @@ export function useCurrentGameId(): [
 ] {
   const gameId = useSyncExternalStore(subscribe, readGameId);
   const setGameId = useCallback((next: string | undefined) => {
-    if (next) {
-      window.location.hash = `${PREFIX}${next}`;
-    } else {
-      // Drop the hash without leaving a bare "#" in the address bar.
-      history.replaceState(null, "", window.location.pathname);
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    }
+    const { pathname, search } = globalThis.location;
+    // Replace rather than push, both ways: Back must not reopen a Game the
+    // Player has left, and the hash is dropped without leaving a bare "#".
+    globalThis.history.replaceState(
+      null,
+      "",
+      `${pathname}${search}${next ? PREFIX + next : ""}`,
+    );
+    // replaceState doesn't fire hashchange itself.
+    globalThis.dispatchEvent(new HashChangeEvent("hashchange"));
   }, []);
   return [gameId, setGameId];
 }

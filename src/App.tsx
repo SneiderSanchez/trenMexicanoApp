@@ -35,11 +35,16 @@ export default function App() {
     if (lostGame) setGameId(undefined);
   }, [lostGame, setGameId]);
 
-  if (me === undefined || (gameId && game === undefined)) {
+  if (me === undefined) {
     return <main className="screen" aria-busy="true" />;
   }
+  // Before the Game check: signed out, the Game query is skipped and would
+  // otherwise look like it is still loading.
   if (me === null || !token) {
     return <AuthScreen />;
+  }
+  if (gameId && game === undefined) {
+    return <main className="screen" aria-busy="true" />;
   }
   if (game) {
     return (
