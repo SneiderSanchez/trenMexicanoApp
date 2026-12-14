@@ -73,7 +73,7 @@ export default function App() {
         setNotice(null);
         setGameId(id);
       }}
-      onSignOut={() => void onSignOut()}
+      onSignOut={onSignOut}
     />
   );
 }

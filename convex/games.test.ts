@@ -11,9 +11,9 @@ function setup() {
   return convexTest(schema, modules);
 }
 
-type T = ReturnType<typeof setup>;
+type TestBackend = ReturnType<typeof setup>;
 
-async function signUp(t: T, username: string) {
+async function signUp(t: TestBackend, username: string) {
   const { token } = await t.mutation(api.accounts.signUp, {
     username,
     pin: "1234",
@@ -58,7 +58,7 @@ describe("Creating a Game", () => {
   });
 });
 
-async function gameWithHost(t: T, username = "Abuela") {
+async function gameWithHost(t: TestBackend, username = "Abuela") {
   const host = await signUp(t, username);
   const { gameId, joinCode } = await t.mutation(api.games.createGame, {
     token: host,
@@ -163,7 +163,7 @@ describe("Viewing a Game", () => {
   });
 });
 
-async function gameWithPlayers(t: T, ...others: string[]) {
+async function gameWithPlayers(t: TestBackend, ...others: string[]) {
   const game = await gameWithHost(t);
   const tokens: string[] = [];
   for (const username of others) {
@@ -204,7 +204,7 @@ describe("Leaving the lobby", () => {
   });
 });
 
-async function playerIdOf(t: T, token: string, gameId: Id<"games">, username: string) {
+async function playerIdOf(t: TestBackend, token: string, gameId: Id<"games">, username: string) {
   const game = await t.query(api.games.getGame, { token, gameId });
   const player = game?.players.find((p) => p.username === username);
   if (!player) throw new Error(`${username} is not in the Game`);

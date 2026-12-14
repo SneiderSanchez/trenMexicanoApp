@@ -1,7 +1,7 @@
 import { ConvexError, v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
-import { accountForToken } from "./lib/auth";
+import { accountForToken, requireAccount } from "./lib/auth";
 import { newJoinCode } from "./lib/joinCode";
 
 export const createGame = mutation({
@@ -43,9 +43,11 @@ export const leaveGame = mutation({
     const player = await findPlayer(ctx, gameId, account._id);
     if (!player) throw new ConvexError("No estás en esta partida");
     const game = await ctx.db.get(gameId);
-    if (game?.hostAccountId === account._id) {
+    if (game && isHost(game, account._id)) {
       // There is no Host handoff yet, so a lobby without its Host is over.
-      for (const p of await playersOf(ctx, gameId)) await ctx.db.delete(p._id);
+      for (const each of await playersOf(ctx, gameId)) {
+        await ctx.db.delete(each._id);
+      }
       await ctx.db.delete(gameId);
     } else {
       await ctx.db.delete(player._id);
@@ -62,14 +64,14 @@ export const removePlayer = mutation({
   handler: async (ctx, { token, gameId, playerId }) => {
     const account = await requireAccount(ctx, token);
     const game = await ctx.db.get(gameId);
-    if (!game || game.hostAccountId !== account._id) {
+    if (!game || !isHost(game, account._id)) {
       throw new ConvexError("Solo el anfitrión puede quitar jugadores");
     }
     const player = await ctx.db.get(playerId);
     if (!player || player.gameId !== gameId) {
       throw new ConvexError("Ese jugador no está en esta partida");
     }
-    if (player.accountId === game.hostAccountId) {
+    if (isHost(game, player.accountId)) {
       throw new ConvexError(
         "El anfitrión no puede quitarse a sí mismo; sal de la partida",
       );
@@ -95,7 +97,7 @@ export const getGame = query({
         return {
           playerId: player._id,
           username: playerAccount?.username ?? "",
-          isHost: player.accountId === game.hostAccountId,
+          isHost: isHost(game, player.accountId),
           isMe: player.accountId === account._id,
         };
       }),
@@ -105,15 +107,13 @@ export const getGame = query({
       status: game.status,
       joinCode: game.joinCode,
       players,
-      amHost: game.hostAccountId === account._id,
+      amHost: isHost(game, account._id),
     };
   },
 });
 
-async function requireAccount(ctx: QueryCtx, token: string) {
-  const account = await accountForToken(ctx, token);
-  if (!account) throw new ConvexError("Inicia sesión para continuar");
-  return account;
+function isHost(game: Doc<"games">, accountId: Id<"accounts">): boolean {
+  return game.hostAccountId === accountId;
 }
 
 const MAX_JOIN_CODE_ATTEMPTS = 20;

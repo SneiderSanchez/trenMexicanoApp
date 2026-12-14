@@ -1,8 +1,8 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-// The open Game lives in the URL (#partida=<id>) so a reload or a locked
+// The open Game lives in the URL (#game=<id>) so a reload or a locked
 // phone comes back to it.
-const PREFIX = "#partida=";
+const PREFIX = "#game=";
 
 function readGameId(): string | undefined {
   const { hash } = window.location;

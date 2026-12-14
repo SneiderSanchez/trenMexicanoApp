@@ -9,7 +9,7 @@ type Props = Readonly<{
   username: string;
   notice: string | null;
   onOpenGame: (gameId: string) => void;
-  onSignOut: () => void;
+  onSignOut: () => Promise<void>;
 }>;
 
 export function HomeScreen({
@@ -25,7 +25,8 @@ export function HomeScreen({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function run(action: () => Promise<{ gameId: string }>) {
+  /** Runs a mutation that yields a Game, then opens that Game. */
+  async function openGameFrom(action: () => Promise<{ gameId: string }>) {
     setError(null);
     setBusy(true);
     try {
@@ -38,9 +39,13 @@ export function HomeScreen({
     }
   }
 
-  function onJoin(event: SubmitEvent<HTMLFormElement>) {
+  async function onJoin(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    void run(() => joinGame({ token, joinCode }));
+    await openGameFrom(() => joinGame({ token, joinCode }));
+  }
+
+  async function onCreate() {
+    await openGameFrom(() => createGame({ token }));
   }
 
   return (
@@ -55,7 +60,7 @@ export function HomeScreen({
         className="primary"
         type="button"
         disabled={busy}
-        onClick={() => void run(() => createGame({ token }))}
+        onClick={onCreate}
       >
         Crear partida
       </button>

@@ -1,3 +1,4 @@
+import { ConvexError } from "convex/values";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { randomHex } from "./crypto";
@@ -24,6 +25,16 @@ export async function accountForToken(
   if (!token) return null;
   const session = await findSession(ctx, token);
   return session && (await ctx.db.get(session.accountId));
+}
+
+/** The signed-in Account, or a rejection asking to sign in. */
+export async function requireAccount(
+  ctx: QueryCtx,
+  token: string,
+): Promise<Doc<"accounts">> {
+  const account = await accountForToken(ctx, token);
+  if (!account) throw new ConvexError("Inicia sesión para continuar");
+  return account;
 }
 
 function findSession(ctx: QueryCtx, token: string) {

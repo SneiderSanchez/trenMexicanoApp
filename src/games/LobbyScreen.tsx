@@ -64,7 +64,7 @@ export function LobbyScreen({ token, game, onLeft }: Props) {
               {game.amHost && !player.isHost && (
                 <button
                   type="button"
-                  onClick={() => void onRemove(player.playerId, player.username)}
+                  onClick={() => onRemove(player.playerId, player.username)}
                 >
                   Quitar
                 </button>
@@ -79,7 +79,7 @@ export function LobbyScreen({ token, game, onLeft }: Props) {
           {error}
         </p>
       )}
-      <button type="button" onClick={() => void onLeave()}>
+      <button type="button" onClick={onLeave}>
         {game.amHost ? "Cancelar partida" : "Salir de la partida"}
       </button>
     </main>
@@ -106,7 +106,7 @@ function CopyButton({ text }: Readonly<{ text: string }>) {
 
   return (
     <span className="copy">
-      <button type="button" onClick={() => void copy()}>
+      <button type="button" onClick={copy}>
         Copiar código
       </button>
       {/* The live region stays outside the button so it is announced. */}
